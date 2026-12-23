@@ -77,3 +77,7 @@ Resources/web/     渲染页，附带 KaTeX 0.19.1 和 markdown-it 15.2.0（MIT�
 ## 许可证
 
 [MIT](LICENSE)。自带的 KaTeX 和 markdown-it 也是 MIT，许可证在 `Resources/web/` 里。
+
+## 致谢与社区
+
+感谢 [LINUX DO](https://linux.do) 社区（真诚、友善、团结、专业，共建你我引以为荣之社区）的开源氛围与技术交流支持。
