@@ -17,7 +17,7 @@ struct MarkdownWebView: NSViewRepresentable {
         configuration.websiteDataStore = .nonPersistent()
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = context.coordinator
-        view.underPageBackgroundColor = Theme.surface
+        // 不要设 underPageBackgroundColor：它不随深浅色变化，切换后拉过头会露出另一种颜色。默认就跟随页面背景。
         view.loadFileURL(Self.pageURL, allowingReadAccessTo: Self.pageURL.deletingLastPathComponent())
         return view
     }

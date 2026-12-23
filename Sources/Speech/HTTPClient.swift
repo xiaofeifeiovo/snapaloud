@@ -28,11 +28,11 @@ final class SessionPool: @unchecked Sendable {
 
     init(idleLimit: TimeInterval) { self.idleLimit = idleLimit }
 
-    /// 每次调用都要对应一次 `finish`。
-    func begin(now: Date = Date()) -> Lease {
+    /// 每次调用都要对应一次 `finish`。isFresh 表示不复用现有连接。
+    func begin(isFresh: Bool = false, now: Date = Date()) -> Lease {
         lock.withLock {
             let lease: Lease
-            if let current, now.timeIntervalSince(current.lastUsed) <= idleLimit {
+            if !isFresh, let current, now.timeIntervalSince(current.lastUsed) <= idleLimit {
                 lease = current
             } else {
                 retire()
@@ -96,11 +96,11 @@ enum HTTPClient {
     }
 
     /// 网络错误、限流和服务端错误最多重试 2 次。超时不重试，否则要等上好几分钟。
-    static func send(_ request: URLRequest, retries: Int = 2) async throws -> (Data, HTTPURLResponse) {
+    static func send(_ request: URLRequest, retries: Int = 2, onFreshConnection: Bool = false) async throws -> (Data, HTTPURLResponse) {
         var attempt = 0
         while true {
             do {
-                return try await sendOnce(request)
+                return try await sendOnce(request, onFreshConnection: onFreshConnection)
             } catch let error as ServiceError where error.isRetryable && attempt < retries {
                 attempt += 1
                 try await Task.sleep(nanoseconds: UInt64(attempt) * 700_000_000)
@@ -108,11 +108,53 @@ enum HTTPClient {
         }
     }
 
-    private static func sendOnce(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+    /// 偶尔有请求发出去后一直没有响应，再发一次通常马上就好。
+    /// 每等一个 delay 就再发一份，最多 attempts 份，谁先成功用谁，其余取消。从开始算起，最多等 limit 秒。
+    static func hedged<T: Sendable>(after delay: TimeInterval, attempts: Int = 3, limit: TimeInterval = 60,
+                                    _ work: @escaping @Sendable (_ attempt: Int, _ timeout: TimeInterval) async throws -> T) async throws -> T {
+        // 子任务返回请求结果；返回 nil 表示等够了一个 delay。
+        try await withThrowingTaskGroup(of: Result<T, Error>?.self) { group in
+            func start(_ attempt: Int) {
+                group.addTask {
+                    do {
+                        return .success(try await work(attempt, limit - delay * Double(attempt)))
+                    } catch {
+                        return .failure(error)
+                    }
+                }
+                guard attempt + 1 < attempts, delay * Double(attempt + 1) < limit else { return }
+                group.addTask {
+                    try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                    return nil
+                }
+            }
+            defer { group.cancelAll() }
+            var started = 1
+            var running = 1
+            start(0)
+            while let event = try await group.next() {
+                try Task.checkCancellation()
+                switch event {
+                case .success(let value): return value
+                case .failure(let error):
+                    running -= 1
+                    // 还有一份在等就接着等；否则直接报错，不再重发。
+                    if running == 0 { throw error }
+                case nil:
+                    start(started)
+                    started += 1
+                    running += 1
+                }
+            }
+            throw CancellationError()
+        }
+    }
+
+    private static func sendOnce(_ request: URLRequest, onFreshConnection: Bool) async throws -> (Data, HTTPURLResponse) {
         let data: Data
         let response: URLResponse
         var succeeded = false
-        let lease = pool.begin()
+        let lease = pool.begin(isFresh: onFreshConnection)
         do {
             defer { pool.finish(lease, succeeded: succeeded) }
             (data, response) = try await lease.session.data(for: request)

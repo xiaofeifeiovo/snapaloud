@@ -28,10 +28,97 @@ private func testSessionPool() {
     expectTrue(fifth === fourth, "旧会话结束不影响新会话")
     pool.finish(fourth, succeeded: true, now: start + 28)
     pool.finish(fifth, succeeded: true, now: start + 28)
+    let retry = pool.begin(isFresh: true, now: start + 29)
+    expectTrue(retry !== fourth, "重发时换新会话")
+    pool.finish(retry, succeeded: true, now: start + 30)
+}
+
+private final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var counts: [String: Int] = [:]
+    func add(_ name: String) { lock.withLock { counts[name, default: 0] += 1 } }
+    subscript(_ name: String) -> Int { lock.withLock { counts[name] ?? 0 } }
+}
+
+private func wait<T: Sendable>(_ work: @escaping @Sendable () async -> T) -> T {
+    let done = DispatchSemaphore(value: 0)
+    nonisolated(unsafe) var result: T?
+    Task.detached {
+        result = await work()
+        done.signal()
+    }
+    done.wait()
+    return result!
+}
+
+/// 请求迟迟没有响应时要重发，正常时只发一份。
+private func testHedging() {
+    let counter = Counter()
+    let hang: @Sendable (String) async throws -> Void = { name in
+        do { try await Task.sleep(nanoseconds: 5_000_000_000) } catch {
+            counter.add("\(name)取消")
+            throw error
+        }
+    }
+    let start = Date()
+    let value = wait {
+        try? await HTTPClient.hedged(after: 0.1) { attempt, _ -> Int in
+            counter.add("卡住")
+            if attempt == 0 { try await hang("卡住") }
+            return attempt
+        }
+    }
+    expect(value, 1, "第一份卡住时用第二份")
+    expect([counter["卡住"], counter["卡住取消"]], [2, 1], "用上第二份后取消第一份")
+    expectTrue(Date().timeIntervalSince(start) < 2, "不等第一份")
+
+    expect(wait { try? await HTTPClient.hedged(after: 0.1) { attempt, _ -> Int in counter.add("正常"); return attempt } }, 0, "正常时用第一份")
+    expect(counter["正常"], 1, "正常时只发一份")
+
+    let failed = wait { () -> String in
+        do {
+            _ = try await HTTPClient.hedged(after: 0.1) { _, _ -> Int in counter.add("报错"); throw ServiceError(message: "key 无效") }
+            return ""
+        } catch { return error.localizedDescription }
+    }
+    expect(failed, "key 无效", "马上报错时直接返回原因")
+    expect(counter["报错"], 1, "马上报错时不重发")
+
+    let late = wait {
+        try? await HTTPClient.hedged(after: 0.1) { attempt, _ -> Int in
+            if attempt == 1 { throw ServiceError(message: "限流") }
+            try await Task.sleep(nanoseconds: 300_000_000)
+            return attempt
+        }
+    }
+    expect(late, 0, "第二份报错时继续等第一份")
+
+    let timeouts = Counter()
+    _ = wait {
+        try? await HTTPClient.hedged(after: 0.1, limit: 1) { attempt, timeout -> Int in
+            timeouts.add("\(attempt):\(Int((timeout * 10).rounded()))")
+            try await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
+            throw ServiceError(message: "超时")
+        }
+    }
+    expect([timeouts["0:10"], timeouts["1:9"], timeouts["2:8"]], [1, 1, 1], "重发后总时限不变")
+
+    wait {
+        let task = Task { try await HTTPClient.hedged(after: 0.1) { _, _ -> Int in counter.add("关闭"); try await hang("关闭"); return 0 } }
+        try? await Task.sleep(nanoseconds: 50_000_000)
+        task.cancel()
+        _ = try? await task.value
+        try? await Task.sleep(nanoseconds: 200_000_000)
+    }
+    expect([counter["关闭"], counter["关闭取消"]], [1, 1], "停止朗读后不再重发")
+
+    expect(QwenSynthesizer.patience(for: String(repeating: "字", count: 20)), 6, "短句等 6 秒")
+    expect(QwenSynthesizer.patience(for: String(repeating: "字", count: 180)), 14, "长句多等一会儿")
 }
 
 func runServiceTests() {
     testSessionPool()
+    testHedging()
     // 地址
     let url = { (base: String) in try? HTTPClient.endpoint(base, path: "/chat/completions").absoluteString }
     expect(url("https://a.com/v1"), "https://a.com/v1/chat/completions", "普通地址")

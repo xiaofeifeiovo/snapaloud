@@ -18,11 +18,18 @@ struct QwenSynthesizer: SpeechSynthesizer {
     let config: QwenConfig
 
     func synthesize(_ text: String, language: SpeechLanguage) async throws -> Data {
-        let request = try HTTPClient.postJSON(Self.endpoint, apiKey: config.apiKey,
-                                              body: Self.body(text: text, language: language, config: config), timeout: 60)
-        let (data, _) = try await HTTPClient.send(request)
-        let url = try Self.audioURL(in: data)
-        return try await HTTPClient.send(URLRequest(url: url, timeoutInterval: 60)).0
+        try await HTTPClient.hedged(after: Self.patience(for: text)) { attempt, timeout in
+            let request = try HTTPClient.postJSON(Self.endpoint, apiKey: config.apiKey,
+                                                  body: Self.body(text: text, language: language, config: config), timeout: timeout)
+            let (data, _) = try await HTTPClient.send(request, onFreshConnection: attempt > 0)
+            let url = try Self.audioURL(in: data)
+            return try await HTTPClient.send(URLRequest(url: url, timeoutInterval: timeout)).0
+        }
+    }
+
+    /// 等多久算不正常。实测十几个字约 1 秒，180 字约 7.6 秒，这里按两倍以上留余量。
+    static func patience(for text: String) -> TimeInterval {
+        5 + Double(SpeechPlanner.weight(text)) / 40
     }
 
     static func body(text: String, language: SpeechLanguage, config: QwenConfig) -> [String: Any] {
