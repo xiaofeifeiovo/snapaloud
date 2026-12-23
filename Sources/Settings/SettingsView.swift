@@ -47,7 +47,7 @@ struct SettingsView: View {
         switch model.page {
         case .ocr: ocrPage
         case .speech: speechPage
-        case .hotKeys: hotKeyPage
+        case .features: featurePage
         case .general: generalPage
         }
     }
@@ -59,8 +59,8 @@ struct SettingsView: View {
             Row("模型", note: "需要支持图片输入的 OpenAI 兼容接口。") {
                 ThemeField(label: "模型", text: $store.config.ocr.model)
             }
-            Row("复制格式", note: "只影响“截图复制”，截图朗读固定用 Markdown。") {
-                SegmentedChoice(label: "复制格式", options: OCRFormat.allCases.map { ($0, $0.title) },
+            Row("输出格式", note: "只影响“截图识别”，截图朗读固定用 Markdown。") {
+                SegmentedChoice(label: "输出格式", options: OCRFormat.allCases.map { ($0, $0.title) },
                                 selection: $store.config.ocr.format)
             }
             TestRow(title: "测试识别", result: model.ocrTest) { model.testOCR() }
@@ -112,18 +112,29 @@ struct SettingsView: View {
         return "\(voice.name)：\(voice.detail)"
     }
 
-    private var hotKeyPage: some View {
+    private var featurePage: some View {
         VStack(alignment: .leading, spacing: 0) {
+            Text("弹出窗口")
+                .font(.system(size: 12))
+                .foregroundStyle(.muted)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .accessibilityHidden(true) // 开关自己带了标签
             ForEach(HotKeyAction.allCases, id: \.self) { action in
-                SettingLine(action.title, note: action.summary) {
+                SettingLine(action.title, note: action.summary(opensWindow: store.config.opensWindow(for: action))) {
                     HotKeyRecorder(hotKey: store.config.hotKeys[action.rawValue] ?? HotKeyAction.defaults[action.rawValue]!,
                                    onRecordingChanged: { model.onRecordingHotKey?($0) },
                                    onRecord: { model.setHotKey($0, for: action) })
                         .fixedSize()
+                    Toggle("\(action.title)弹出窗口", isOn: Binding(
+                        get: { store.config.opensWindow(for: action) },
+                        set: { store.config.showsWindow[action.rawValue] = $0 }))
+                        .toggleStyle(.switch)
+                        .labelsHidden()
+                        .frame(width: 48, alignment: .trailing)
                 }
             }
             HStack(alignment: .center, spacing: 12) {
-                Button("恢复默认") {
+                Button("恢复默认快捷键") {
                     model.hotKeyMessage = nil
                     store.config.hotKeys = HotKeyAction.defaults
                 }

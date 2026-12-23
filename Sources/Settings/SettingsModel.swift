@@ -2,13 +2,13 @@ import AppKit
 import ServiceManagement
 
 enum SettingsPage: CaseIterable {
-    case ocr, speech, hotKeys, general
+    case ocr, speech, features, general
 
     var title: String {
         switch self {
         case .ocr: return "OCR 识别"
         case .speech: return "TTS 朗读"
-        case .hotKeys: return "快捷键"
+        case .features: return "功能"
         case .general: return "通用"
         }
     }
@@ -17,7 +17,7 @@ enum SettingsPage: CaseIterable {
         switch self {
         case .ocr: return "text.viewfinder"
         case .speech: return "speaker.wave.2"
-        case .hotKeys: return "command"
+        case .features: return "command"
         case .general: return "gearshape"
         }
     }

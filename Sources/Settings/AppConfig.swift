@@ -13,6 +13,9 @@ enum OCRFormat: String, Codable, CaseIterable, Identifiable {
         case .formula: return "公式"
         }
     }
+
+    /// 纯文本里的 # 和 * 会被预览当成排版标记，反而误导。
+    var hasPreview: Bool { self != .plain }
 }
 
 enum SpeechService: String, Codable, CaseIterable, Identifiable {
@@ -54,11 +57,17 @@ struct AppConfig: Codable, Equatable {
     var qwen = QwenConfig()
     var openAI = OpenAISpeechConfig()
     var hotKeys = HotKeyAction.defaults
+    /// 每个功能是否弹出窗口。
+    var showsWindow = HotKeyAction.windowDefaults
     var chineseFormulaLimit = 15
     var englishFormulaLimit = 10
 
     var formulaLimits: MathSpeaker.Limits {
         .init(chineseCharacters: chineseFormulaLimit, englishWords: englishFormulaLimit)
+    }
+
+    func opensWindow(for action: HotKeyAction) -> Bool {
+        showsWindow[action.rawValue] ?? HotKeyAction.windowDefaults[action.rawValue] ?? true
     }
 
     /// 以默认值为底，再覆盖已保存的字段。以后新增设置项时，旧配置仍能读取。
@@ -82,21 +91,22 @@ struct AppConfig: Codable, Equatable {
 }
 
 enum HotKeyAction: String, Codable, CaseIterable {
+    // 名称会写进配置文件，不能改。
     case captureToClipboard, captureToSpeech, speakClipboard
 
     var title: String {
         switch self {
-        case .captureToClipboard: return "截图复制"
+        case .captureToClipboard: return "截图识别"
         case .captureToSpeech: return "截图朗读"
         case .speakClipboard: return "朗读剪贴板"
         }
     }
 
-    var summary: String {
+    func summary(opensWindow: Bool) -> String {
         switch self {
-        case .captureToClipboard: return "框选屏幕，识别后复制"
-        case .captureToSpeech: return "框选屏幕，识别后打开窗口朗读"
-        case .speakClipboard: return "直接朗读已复制的文字"
+        case .captureToClipboard: return opensWindow ? "框选屏幕，在窗口里校对和复制" : "框选屏幕，识别后复制"
+        case .captureToSpeech: return opensWindow ? "框选屏幕，在窗口里显示并朗读" : "框选屏幕，直接朗读"
+        case .speakClipboard: return opensWindow ? "在窗口里显示并朗读" : "直接朗读"
         }
     }
 
@@ -110,5 +120,11 @@ enum HotKeyAction: String, Codable, CaseIterable {
         captureToClipboard.rawValue: HotKey(keyCode: 22, modifiers: command | shift), // ⌘⇧6
         captureToSpeech.rawValue: HotKey(keyCode: 22, modifiers: command | option), // ⌘⌥6
         speakClipboard.rawValue: HotKey(keyCode: 17, modifiers: command | option), // ⌘⌥T
+    ]
+
+    static let windowDefaults: [String: Bool] = [
+        captureToClipboard.rawValue: false,
+        captureToSpeech.rawValue: true,
+        speakClipboard.rawValue: true,
     ]
 }

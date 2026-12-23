@@ -42,8 +42,7 @@ final class ReaderModel: ObservableObject {
     }
 
     func copy() {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(isEditing ? draft : document.source, forType: .string)
+        NSPasteboard.general.setText(isEditing ? draft : document.source)
         justCopied = true
         Task {
             try? await Task.sleep(nanoseconds: 1_500_000_000)

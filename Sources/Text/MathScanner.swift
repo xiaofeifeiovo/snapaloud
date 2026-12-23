@@ -20,6 +20,7 @@ struct ScannedText {
     static let codeClose: Character = "\u{E006}"
     static let reserved: Set<Character> = [
         open, close, codeOpen, codeClose, "\u{E002}", "\u{E003}", "\u{E004}",
+        TextStyle.open, TextStyle.middle, TextStyle.close,
     ]
 
     static func placeholder(_ index: Int) -> String { "\(open)\(index)\(close)" }
@@ -39,11 +40,12 @@ enum MathScanner {
         "matrix", "pmatrix", "bmatrix", "Bmatrix", "vmatrix", "Vmatrix", "smallmatrix", "array",
     ]
 
-    static func scan(_ raw: String) -> ScannedText {
+    /// isLatex：已经确定是 LaTeX，单个和成对的反引号是引号，不是代码。
+    static func scan(_ raw: String, isLatex: Bool = false) -> ScannedText {
         let cleaned = raw
             .replacingOccurrences(of: "\r\n", with: "\n")
             .filter { !ScannedText.reserved.contains($0) }
-        var scanner = Scanner(chars: Array(cleaned))
+        var scanner = Scanner(chars: Array(cleaned), isLatex: isLatex)
         scanner.run()
         var result = ScannedText(text: scanner.output, maths: scanner.maths, codes: scanner.codes)
         extractBareMath(&result)
@@ -54,12 +56,16 @@ enum MathScanner {
 
     private struct Scanner {
         let chars: [Character]
+        let isLatex: Bool
         var position = 0
         var output = ""
         var maths: [MathItem] = []
         var codes: [String] = []
 
-        init(chars: [Character]) { self.chars = chars }
+        init(chars: [Character], isLatex: Bool) {
+            self.chars = chars
+            self.isLatex = isLatex
+        }
 
         mutating func run() {
             while position < chars.count {
@@ -95,7 +101,7 @@ enum MathScanner {
         mutating func copyCode() -> Bool {
             var length = 0
             while position + length < chars.count, chars[position + length] == "`" { length += 1 }
-            var index = position + length
+            var index = isLatex && length < 3 ? chars.count : position + length
             while index < chars.count {
                 if chars[index] == "`" {
                     var run = 0
@@ -146,7 +152,7 @@ enum MathScanner {
         }
 
         mutating func scanVerbatim() -> Bool {
-            for name in ["verbatim", "verbatim*", "lstlisting", "lstlisting*"] {
+            for name in ["verbatim", "verbatim*", "lstlisting", "lstlisting*", "minted"] {
                 let begin = Array("\\begin{\(name)}")
                 guard hasPrefix(begin, at: position) else { continue }
                 let end = Array("\\end{\(name)}")
@@ -155,6 +161,7 @@ enum MathScanner {
                 guard index < chars.count else { return false }
                 let body = String(chars[(position + begin.count)..<index])
                     .replacing(pattern: "\\A\\[[^\\]\\n]*\\]", with: "")
+                    .replacing(pattern: name == "minted" ? "\\A\\{[^}\\n]*\\}" : "(?!)", with: "")
                     .trimmingCharacters(in: .newlines)
                 output += "\n\n"
                 emitCode("```\n\(body)\n```", next: index + end.count)

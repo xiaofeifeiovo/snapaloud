@@ -1,15 +1,25 @@
 import Foundation
 
-/// 一份待朗读的内容：窗口用 markdown + maths 显示，朗读用 segments。
+/// 一份待朗读或校对的内容：窗口用 markdown + maths 显示，朗读用 segments。
 struct ReadingDocument {
+    enum Purpose: Equatable {
+        case reading
+        /// 按排版效果显示，显示不了的 LaTeX 命令原样标出来，不能悄悄丢掉。
+        /// markdown 里还包含 TextStyle 标记，只给预览页用。
+        case proofreading(isMarkdown: Bool)
+    }
+
     let source: String
+    let purpose: Purpose
     let markdown: String
     let maths: [MathItem]
 
-    init(source: String) {
+    init(source: String, purpose: Purpose = .reading) {
         self.source = source
-        let scanned = MathScanner.scan(ReadingDocument.withoutOuterFence(source))
-        let cleaned = LatexMarkup.toMarkdown(scanned.text).replacing(pattern: "\\n{3,}", with: "\n\n").trimmed
+        self.purpose = purpose
+        let scanned = MathScanner.scan(ReadingDocument.withoutOuterFence(source), isLatex: purpose == .proofreading(isMarkdown: false))
+        let cleaned = LatexMarkup.toMarkdown(scanned.text, purpose: purpose)
+            .replacing(pattern: "\\n{3,}", with: "\n\n").trimmed
         markdown = scanned.restoringCode(in: cleaned)
         maths = scanned.maths
     }

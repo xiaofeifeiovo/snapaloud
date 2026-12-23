@@ -3,6 +3,8 @@ import WebKit
 
 struct MarkdownWebView: NSViewRepresentable {
     let document: ReadingDocument
+    /// 校对时一边改一边刷新，版本不变就保持滚动位置。朗读时每次都回到顶部。
+    var version = 0
 
     static var pageURL: URL {
         (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appendingPathComponent("web/reader.html")
@@ -21,26 +23,31 @@ struct MarkdownWebView: NSViewRepresentable {
     }
 
     func updateNSView(_ view: WKWebView, context: Context) {
-        context.coordinator.show(document, in: view)
+        context.coordinator.show(document, version: version, in: view)
     }
 
     @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate {
         private var isLoaded = false
-        private var shown: String?
+        private var shown: (source: String, version: Int)?
         private var document: ReadingDocument?
+        private var version = 0
 
-        func show(_ document: ReadingDocument, in view: WKWebView) {
+        func show(_ document: ReadingDocument, version: Int, in view: WKWebView) {
             self.document = document
+            self.version = version
             render(in: view)
         }
 
         private func render(in view: WKWebView) {
-            guard isLoaded, let document, shown != document.source else { return }
-            shown = document.source
+            guard isLoaded, let document, shown == nil || shown! != (document.source, version) else { return }
+            let isProofreading = document.purpose != .reading
+            let keepsPosition = isProofreading && shown?.version == version
+            shown = (document.source, version)
             let maths = document.maths.map { ["latex": $0.latex, "display": $0.display] as [String: Any] }
-            view.callAsyncJavaScript("return renderDocument(source, maths)",
-                                     arguments: ["source": document.markdown, "maths": maths],
+            view.callAsyncJavaScript("return renderDocument(source, maths, options)",
+                                     arguments: ["source": document.markdown, "maths": maths,
+                                                 "options": ["marksErrors": isProofreading, "keepsPosition": keepsPosition]],
                                      in: nil, in: .page) { result in
                 if case .failure(let error) = result { NSLog("渲染失败：%@", error.localizedDescription) }
             }

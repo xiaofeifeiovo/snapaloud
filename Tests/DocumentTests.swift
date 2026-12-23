@@ -13,7 +13,71 @@ private func maths(_ source: String) -> [String] {
     ReadingDocument(source: source).maths.map { ($0.display ? "D:" : "I:") + $0.latex }
 }
 
+/// 样式标记写成 <标签>…</>，方便对照。
+private func proof(_ source: String, isMarkdown: Bool = false) -> String {
+    ReadingDocument(source: source, purpose: .proofreading(isMarkdown: isMarkdown)).markdown
+        .replacing(pattern: "\(TextStyle.open)([^\(TextStyle.middle)]*)\(TextStyle.middle)", with: "<$1>")
+        .replacingOccurrences(of: String(TextStyle.close), with: "</>")
+}
+
+private func testProofreading() {
+    func tint(_ color: String) -> String { "color:color-mix(in srgb, \(color), var(--ink) var(--lift))" }
+    // 显示不了的命令原样标出来
+    expect(proof(#"用 \SI{3}{\meter}，见 \ref{eq:1}"#), #"用 <code.raw>\\SI\{3\}\{\\meter\}</>，见 <code.raw>\\ref\{eq\:1\}</>"#, "校对时原样标出")
+    expect(proof(#"\cite[第 3 页]{a} \includegraphics[width=2cm]{a.png}"#), #"<code.raw>\\cite\[第 3 页\]\{a\}</> <code.raw>\\includegraphics\[width\=2cm\]\{a\.png\}</>"#, "可选参数")
+    expect(proof(#"\foo{没有结尾"#), #"<code.raw>\\foo</>没有结尾"#, "参数没有结尾")
+    expect(proof(#"\centering\small\label{x}\textbf{甲}\vspace{1cm}\noindent 乙"#), "<b>甲</> 乙", "本来就不显示的命令")
+    let source = #"\section{A} 用 \SI{3}{\meter}，见 \ref{eq:1}"#
+    expect(ReadingDocument(source: source).markdown, "## A\n\n 用 3，见", "朗读时照旧去掉")
+
+    // 样式
+    expect(proof(#"再把 \colorbox{lightgray}{--} 和引号"#), "再把 <mark background:lightgray;color:#17223b>–</> 和引号", "只有色块命令")
+    expect(proof(#"\textcolor[HTML]{FF0000}{红}\textcolor{gray!50}{灰}\textcolor{mine}{自定义}"#),
+           "<font \(tint("#FF0000"))>红</><font \(tint("color-mix(in srgb, gray 50%, white)"))>灰</><font>自定义</>", "颜色写法")
+    expect(proof(#"\fcolorbox{red}{white}{框}\fbox{方}"#), "<mark background:white;color:#17223b>框</><span.box>方</>", "边框")
+    expect(proof(#"\textbf{“引号”}后面，x\textsuperscript{2}，\textbf{见 \emph{a}}"#), "<b>“引号”</>后面，x<sup>2</>，<b>见 <i>a</></>", "粗体、上标和嵌套")
+    expect(proof(#"{\bf 粗} 常规 {\color{red}红 {\it 斜} 红} 常规"#), "<b>粗</> 常规 <font \(tint("red"))>红 <i>斜</> 红</> 常规", "花括号内生效的样式")
+    expect(proof("\\begin{center}\\bfseries 标题\\end{center}正文"), "<b>标题</>\n\n正文", "环境内生效的样式")
+    expect(proof(#"\texttt{foo\_bar --x}，a*b*c，1 > 0"#), #"<code>foo\_bar --x</>，a\*b\*c，1 \> 0"#, "代码和普通符号不变形")
+    expect(proof(#"caf\'e Erd\H{o}s \c{c} na\"{\i}ve 25\degree C \S 3"#), "café Erdős ç naïve 25°C §3", "重音和符号")
+    expect(proof("\\begin{tabular}{cc}\\toprule[1pt]\\rowcolor{red}\\textbf{a} & \\ref{b} \\\\\\end{tabular}"), "| <b>a</> | <code.raw>\\\\ref\\{b\\}</> |\n| --- | --- |", "表格里")
+    expect(proof("\\resizebox{\\textwidth}{!}{\\begin{tabular}{c}a\\end{tabular}}"), "| a |\n| --- |", "缩放盒子里的表格")
+    expect(proof("\\begin{minted}{python}\na_b\n\\end{minted}"), "```\na_b\n```", "minted 代码")
+
+    // 引号、注释和可选参数
+    expect(proof("He said `yes' and then `no' to $x$."), "He said ‘yes’ and then ‘no’ to \u{E000}0\u{E001}.", "单引号不是代码")
+    expect(proof("\\verb|a_b| 和 ``双引号''"), "`a_b` 和 “双引号”", "verb 和双引号")
+    expect(proof("\\resizebox{\\textwidth}{!}{%\n\\begin{tabular}{c}a\\end{tabular}%\n}"), "| a |\n| --- |", "行尾的百分号")
+    expect(proof("增长 50% 以上\n\n下一段 100\\%"), "增长 50<code.raw>\\% 以上</>\n\n下一段 100%", "没转义的百分号后面会被当成注释，要标出来")
+    expect(proof("甲 %\n\n乙"), "甲\n\n乙", "行尾百分号不合并段落")
+    expect(proof("甲\n\n% 注释\n乙"), "甲\n\n乙", "整行注释不合并段落")
+    expect(proof(#"\makebox[3cm][c]{名} \citep[见][第 3 页]{k} \caption[短]{长}"#), #"名 <code.raw>\\citep\[见\]\[第 3 页\]\{k\}</>"# + "\n\n长", "多个可选参数")
+    expect(proof(#"\newcommand{\x}[1]{定义}正文 \textbf [注] 完"#), #"正文  \[注\] 完"#, "没有必选参数时方括号是正文")
+    expect(proof(#"{\bfseries 粗 \normalfont 常规}后"#), "<b>粗 <span.normal>常规</></>后", "恢复常规字体")
+    expect(proof("甲\\\\*乙\\\\*[2pt]丙"), "甲\n乙\n丙", "带星号的换行")
+
+    // 表格按最外层拆分
+    expect(proof("\\begin{tabular}{cc}\\url{x?a=1&b=2} & \\makecell[l]{甲\\\\乙} \\\\ --- & a\\&b \\\\[2pt] c & d\\end{tabular}"),
+           "| x\\?a\\=1\\&b\\=2 | 甲 乙 |\n| --- | --- |\n| — | a&b |\n| c | d |", "花括号里的 & 和换行")
+    expect(proof("\\begin{tabular}{cc}a & {b \\\\ c & d\\end{tabular}"), "| a | b |\n| --- | --- |\n| c | d |", "花括号不配对时仍能拆分")
+
+    // Markdown 格式不能按 LaTeX 改写
+    expect(proof("# 题\n\n\\textcolor{red}{~~旧~~ --force {x}}", isMarkdown: true), "# 题\n\n<font \(tint("red"))>~~旧~~ --force {x}</>", "命令里的 Markdown")
+    expect(proof("## 标题\n\n**粗** a*b {x} C:\\Users -- \\ref{a}", isMarkdown: true), "## 标题\n\n**粗** a*b {x} C:\\Users -- <code.raw>\\\\ref\\{a\\}</>", "Markdown 里的命令")
+    expect(proof("只有 *强调* 和 {x}", isMarkdown: true), "只有 *强调* 和 {x}", "没有命令的 Markdown")
+
+    // 颜色
+    expect(LatexStyles.color("0.5, 0,1", model: "rgb"), "rgb(128, 0, 255)", "rgb")
+    expect(LatexStyles.color("300,0,0", model: "RGB"), nil, "超出范围")
+    expect(LatexStyles.color("blue!10!yellow"), "color-mix(in srgb, blue 10%, yellow)", "混合两种颜色")
+    expect(LatexStyles.color("red\" onload=\"x"), nil, "不认识的颜色不进样式")
+    expect(speech(#"\textcolor{red}{警告}，\colorbox{gray!20}{注意}。"#), "警告，注意。", "朗读时不读颜色名")
+
+    expect(OCRFormat.allCases.filter { !$0.hasPreview }, [.plain], "只有纯文本不预览")
+}
+
 func runDocumentTests() {
+    testProofreading()
     let long = "\\int_0^1 f(x)\\,dx = \\sum_{n=1}^{\\infty} \\frac{a_n}{n+1}"
 
     // 公式识别

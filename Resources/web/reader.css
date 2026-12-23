@@ -7,6 +7,8 @@
   --line: #d9e1f0;
   --ink: #17223b;
   --muted: #5a6985;
+  --danger: #c0322b;
+  --lift: 0%;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -16,6 +18,8 @@
     --line: #2e3850;
     --ink: #e4eaf6;
     --muted: #93a1bc;
+    --danger: #ff8f86;
+    --lift: 50%;
   }
 }
 ::selection { background: color-mix(in srgb, var(--accent) 26%, transparent); }
@@ -46,6 +50,17 @@ blockquote > :last-child { margin-bottom: 0; }
 hr { margin: 1.6em 0; border: 0; border-top: 1px solid var(--line); }
 code, pre { font: 13px/1.65 ui-monospace, Menlo, monospace; background: var(--wash); border-radius: 6px; }
 code { padding: 2px 5px; }
+/* 在粗体、斜体里恢复常规字体。 */
+.normal { font-family: -apple-system, "PingFang SC", sans-serif; }
+.normal, .medium { font-weight: 400; }
+.normal, .upright { font-style: normal; }
+/* 预览不了的命令，和普通代码区分开。 */
+code.raw { background: none; border: 1px dashed var(--muted); color: var(--muted); padding: 1px 4px; }
+mark { --lift: 0%; background: var(--wash); color: inherit; border-radius: 3px; padding: 2px 4px; }
+mark code { background: none; color: inherit; padding: 0; }
+.box { border: 1px solid currentColor; padding: 1px 4px; }
+code.raw, mark, .box { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+sup, sub { line-height: 0; }
 pre { margin: 0 0 .85em; padding: 12px 14px; overflow-x: auto; overflow-wrap: normal; }
 pre code { padding: 0; background: none; }
 table { border-collapse: collapse; margin: 0 0 1em; line-height: 1.6; }

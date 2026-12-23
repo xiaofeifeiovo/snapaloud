@@ -73,6 +73,9 @@ func runServiceTests() {
     expect(partial?.qwen.voice, "Cherry", "读取旧配置的已有字段")
     expect(partial?.qwen.model, "qwen3-tts-flash", "旧配置缺少的字段用默认值")
     expect(partial?.hotKeys, HotKeyAction.defaults, "旧配置缺少快捷键")
+    expect(partial?.showsWindow, HotKeyAction.windowDefaults, "旧配置缺少弹窗开关")
+    let toggled = try? AppConfig.decode(json(#"{"showsWindow":{"speakClipboard":false}}"#))
+    expect(HotKeyAction.allCases.map { toggled?.opensWindow(for: $0) }, [false, true, false], "只存了一个弹窗开关")
     expect((try? JSONEncoder().encode(AppConfig())).flatMap { try? AppConfig.decode($0) }, AppConfig(), "保存后读回")
 
     // 导入

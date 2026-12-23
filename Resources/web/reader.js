@@ -1,9 +1,19 @@
 // 公式由 Swift 侧识别好，正文里用 U+E000 序号 U+E001 占位，这里只负责渲染。
 const markdown = markdownit({ html: false, breaks: true }).disable(["code", "image"]);
 
-function renderDocument(source, maths) {
+// 样式范围由 Swift 侧用 U+E007 标签 U+E008 … U+E009 标出，标签可以带类名和 CSS，见 LatexStyles.swift。
+function applyStyles(html) {
+  const open = [];
+  return html.replace(/\uE007(\w+)(?:\.(\w+))?(?: ([^\uE008<>"&]*))?\uE008|\uE009/g, (mark, tag, name, css) => {
+    if (!tag) return open.length ? `</${open.pop()}>` : "";
+    open.push(tag);
+    return `<${tag}${name ? ` class="${name}"` : ""}${css ? ` style="${css}"` : ""}>`;
+  });
+}
+
+function renderDocument(source, maths, { marksErrors, keepsPosition }) {
   const content = document.getElementById("content");
-  content.innerHTML = markdown.render(source);
+  content.innerHTML = applyStyles(markdown.render(source));
 
   const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
   const nodes = [];
@@ -23,7 +33,7 @@ function renderDocument(source, maths) {
       katex.render(math.latex, span, {
         displayMode: math.display,
         throwOnError: false,
-        errorColor: "inherit",
+        errorColor: marksErrors ? "var(--danger)" : "inherit",
         strict: "ignore",
         trust: false,
         maxExpand: 1000,
@@ -32,6 +42,6 @@ function renderDocument(source, maths) {
     });
     node.replaceWith(fragment);
   }
-  window.scrollTo(0, 0);
+  if (!keepsPosition) window.scrollTo(0, 0);
   return content.querySelectorAll(".katex").length;
 }

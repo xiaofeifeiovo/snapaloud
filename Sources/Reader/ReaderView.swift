@@ -6,14 +6,7 @@ struct ReaderView: View {
     var body: some View {
         VStack(spacing: 0) {
             if model.isEditing {
-                TextEditor(text: $model.draft)
-                    .font(.system(size: 13, design: .monospaced))
-                    .foregroundStyle(.ink)
-                    .lineSpacing(5)
-                    .scrollContentBackground(.hidden)
-                    .padding(.horizontal, 23)
-                    .padding(.top, 8)
-                    .background(.surface)
+                CodeEditor(text: $model.draft)
             } else {
                 MarkdownWebView(document: model.document)
             }
