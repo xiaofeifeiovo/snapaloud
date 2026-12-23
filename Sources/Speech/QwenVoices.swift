@@ -1,0 +1,60 @@
+import Foundation
+
+/// 千问官方文档列出的 qwen3-tts-flash 系统音色。
+struct QwenVoice: Identifiable {
+    let id: String
+    let name: String
+    let detail: String
+
+    static let all: [QwenVoice] = [
+        .init(id: "Cherry", name: "芊悦", detail: "阳光积极、亲切自然小姐姐（女性）"),
+        .init(id: "Serena", name: "苏瑶", detail: "温柔小姐姐（女性）"),
+        .init(id: "Ethan", name: "晨煦", detail: "标准普通话，带部分北方口音。阳光、温暖、活力、朝气（男性）"),
+        .init(id: "Chelsie", name: "千雪", detail: "二次元虚拟女友（女性）"),
+        .init(id: "Momo", name: "茉兔", detail: "撒娇搞怪，逗你开心（女性）"),
+        .init(id: "Vivian", name: "十三", detail: "拽拽的、可爱的小暴躁（女性）"),
+        .init(id: "Moon", name: "月白", detail: "率性帅气的月白（男性）"),
+        .init(id: "Maia", name: "四月", detail: "知性与温柔的碰撞（女性）"),
+        .init(id: "Kai", name: "凯", detail: "耳朵的一场SPA（男性）"),
+        .init(id: "Nofish", name: "不吃鱼", detail: "不会翘舌音的设计师（男性）"),
+        .init(id: "Bella", name: "萌宝", detail: "喝酒不打醉拳的小萝莉（女性）"),
+        .init(id: "Jennifer", name: "詹妮弗", detail: "品牌级、电影质感般美语女声（女性）"),
+        .init(id: "Ryan", name: "甜茶", detail: "节奏拉满，戏感炸裂，真实与张力共舞（男性）"),
+        .init(id: "Katerina", name: "卡捷琳娜", detail: "御姐音色，韵律回味十足（女性）"),
+        .init(id: "Aiden", name: "艾登", detail: "精通厨艺的美语大男孩（男性）"),
+        .init(id: "Eldric Sage", name: "沧明子", detail: "沉稳睿智的老者，沧桑如松却心明如镜（男性）"),
+        .init(id: "Mia", name: "乖小妹", detail: "温顺如春水，乖巧如初雪（女性）"),
+        .init(id: "Mochi", name: "沙小弥", detail: "聪明伶俐的小大人，童真未泯却早慧如禅（男性）"),
+        .init(id: "Bellona", name: "燕铮莺", detail: "声音洪亮，吐字清晰，人物鲜活，听得人热血沸腾；金戈铁马入梦来，字正腔圆间尽显千面人声的江湖（女性）"),
+        .init(id: "Vincent", name: "田叔", detail: "一口独特的沙哑烟嗓，一开口便道尽了千军万马与江湖豪情（男性）"),
+        .init(id: "Bunny", name: "萌小姬", detail: "“萌属性”爆棚的小萝莉（女性）"),
+        .init(id: "Neil", name: "阿闻", detail: "平直的基线语调，字正腔圆的咬字发音，这就是最专业的新闻主持人（男性）"),
+        .init(id: "Elias", name: "墨讲师", detail: "既保持学科严谨性，又通过叙事技巧将复杂知识转化为可消化的认知模块（女性）"),
+        .init(id: "Arthur", name: "徐大爷", detail: "被岁月和旱烟浸泡过的质朴嗓音，不疾不徐地摇开了满村的奇闻异事（男性）"),
+        .init(id: "Nini", name: "邻家妹妹", detail: "糯米糍一样又软又黏的嗓音，那一声声拉长了的“哥哥”，甜得能把人的骨头都叫酥了（女性）"),
+        .init(id: "Ebona", name: "诡婆婆", detail: "她的低语像一把生锈的钥匙，缓慢转动你内心最深处的幽暗角落——那里藏着所有你不敢承认的童年阴影与未知恐惧（女性）"),
+        .init(id: "Seren", name: "小婉", detail: "温和舒缓的声线，助你更快地进入睡眠，晚安，好梦（女性）"),
+        .init(id: "Pip", name: "顽屁小孩", detail: "调皮捣蛋却充满童真的他来了，这是你记忆中的小新吗（男性）"),
+        .init(id: "Stella", name: "少女阿月", detail: "平时是甜到发腻的迷糊少女音，但在喊出“代表月亮消灭你”时，瞬间充满不容置疑的爱与正义（女性）"),
+        .init(id: "Bodega", name: "博德加", detail: "热情的西班牙大叔（男性）"),
+        .init(id: "Sonrisa", name: "索尼莎", detail: "热情开朗的拉美大姐（女性）"),
+        .init(id: "Alek", name: "阿列克", detail: "一开口，是战斗民族的冷，也是毛呢大衣下的暖（男性）"),
+        .init(id: "Dolce", name: "多尔切", detail: "慵懒的意大利大叔（男性）"),
+        .init(id: "Sohee", name: "素熙", detail: "温柔开朗，情绪丰富的韩国欧尼（女性）"),
+        .init(id: "Ono Anna", name: "小野杏", detail: "鬼灵精怪的青梅竹马（女性）"),
+        .init(id: "Lenn", name: "莱恩", detail: "理性是底色，叛逆藏在细节里——穿西装也听后朋克的德国青年（男性）"),
+        .init(id: "Emilien", name: "埃米尔安", detail: "浪漫的法国大哥哥（男性）"),
+        .init(id: "Andre", name: "安德雷", detail: "声音磁性，自然舒服、沉稳男生（男性）"),
+        .init(id: "Radio Gol", name: "拉迪奥·戈尔", detail: "足球诗人Rádio Gol！今天我要用名字为你们解说足球（男性）"),
+        .init(id: "Jada", name: "上海-阿珍", detail: "风风火火的沪上阿姐（女性）"),
+        .init(id: "Dylan", name: "北京-晓东", detail: "北京胡同里长大的少年（男性）"),
+        .init(id: "Li", name: "南京-老李", detail: "耐心的瑜伽老师（男性）"),
+        .init(id: "Marcus", name: "陕西-秦川", detail: "面宽话短，心实声沉——老陕的味道（男性）"),
+        .init(id: "Roy", name: "闽南-阿杰", detail: "诙谐直爽、市井活泼的台湾哥仔形象（男性）"),
+        .init(id: "Peter", name: "天津-李彼得", detail: "天津相声，专业捧哏（男性）"),
+        .init(id: "Sunny", name: "四川-晴儿", detail: "甜到你心里的川妹子（女性）"),
+        .init(id: "Eric", name: "四川-程川", detail: "一个跳脱市井的四川成都男子（男性）"),
+        .init(id: "Rocky", name: "粤语-阿强", detail: "幽默风趣的阿强，在线陪聊（男性）"),
+        .init(id: "Kiki", name: "粤语-阿清", detail: "甜美的港妹闺蜜（女性）"),
+    ]
+}
