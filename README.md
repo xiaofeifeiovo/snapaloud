@@ -12,13 +12,15 @@ macOS 菜单栏应用：截图识别文字，或者把截图、剪贴板里的�
 
 ## 安装
 
+1. 从 [Releases](https://github.com/xiaofeifeiovo/snapaloud/releases/latest) 下载 DMG，打开后把 SnapAloud 拖进“应用程序”。
+2. 打开应用。它没有苹果开发者签名，第一次会被系统拦截：关掉提示，到“系统设置 → 隐私与安全性”底部点“仍要打开”。
+3. 第一次截图时，按系统提示允许录制屏幕，再重新打开应用。
+
+也可以自己构建，只需要 Xcode 命令行工具（`xcode-select --install`）：
+
 ```bash
-./build.sh
+./build.sh   # 生成 dist/SnapAloud.app
 ```
-
-把 `dist/SnapAloud.app` 拖进“应用程序”，然后打开。第一次截图时，按系统提示允许录制屏幕，再重新打开应用。
-
-构建只需要 Xcode 命令行工具（`xcode-select --install`）。
 
 ## 设置
 
@@ -48,6 +50,7 @@ macOS 菜单栏应用：截图识别文字，或者把截图、剪贴板里的�
 ```bash
 ./test.sh    # 文字处理、接口解析和配置的测试，不联网
 ./build.sh   # 构建并签名
+./package.sh # 打包成 DMG，用于发布
 ```
 
 ```text
